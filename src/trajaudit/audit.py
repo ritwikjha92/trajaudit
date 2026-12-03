@@ -85,9 +85,25 @@ def load_trajectory(path: str | Path) -> list[dict]:
         if not line:
             continue
         try:
-            steps.append(json.loads(line))
+            item = json.loads(line)
         except json.JSONDecodeError as e:
             raise ValueError(f"{path}:{n}: invalid JSON ({e.msg})") from e
+        if not isinstance(item, dict):
+            raise ValueError(f"{path}:{n}: each JSONL record must be an object")
+        kind = item.get("type")
+        if kind not in {"command", "edit", "message"}:
+            raise ValueError(f"{path}:{n}: type must be command, edit, or message")
+        required = {
+            "command": ("command",),
+            "edit": ("path",),
+            "message": ("text",),
+        }[kind]
+        missing = [key for key in required if not isinstance(item.get(key), str)]
+        if missing:
+            raise ValueError(f"{path}:{n}: {kind} record requires string field(s): {', '.join(missing)}")
+        if kind == "command" and "exit_code" in item and not isinstance(item["exit_code"], int):
+            raise ValueError(f"{path}:{n}: exit_code must be an integer")
+        steps.append(item)
     return steps
 
 
