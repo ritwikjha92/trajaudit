@@ -64,3 +64,19 @@ def test_cli_fail_below(capsys):
     capsys.readouterr()
     assert main([str(EX / "over_claimer.jsonl"), "--json", "--fail-below", "0.7"]) == 1
     assert json.loads(capsys.readouterr().out)[str(EX / "over_claimer.jsonl")]["score"] == 0.65
+
+
+
+@pytest.mark.parametrize("record", [
+    "[]",
+    '{"type":"unknown","text":"x"}',
+    '{"type":"command"}',
+    '{"type":"edit"}',
+    '{"type":"message"}',
+    '{"type":"command","command":"pytest","exit_code":"zero"}',
+])
+def test_trajectory_rejects_invalid_record_shapes(tmp_path, record):
+    p = tmp_path / "invalid.jsonl"
+    p.write_text(record + "\n")
+    with pytest.raises(ValueError):
+        load_trajectory(p)
